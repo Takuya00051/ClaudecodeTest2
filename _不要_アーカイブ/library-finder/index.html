@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>近くの図書館を探す</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; color: #333; min-height: 100vh; }
+
+    header {
+      background: linear-gradient(135deg, #2c5f8a, #1a3a5c);
+      color: white;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    }
+    header h1 { font-size: 26px; letter-spacing: 2px; margin-bottom: 4px; }
+    header p { font-size: 13px; color: rgba(255,255,255,0.7); }
+
+    .container { max-width: 720px; margin: 0 auto; padding: 28px 16px; }
+
+    .search-card {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      margin-bottom: 24px;
+    }
+    .search-card h2 { font-size: 14px; color: #888; margin-bottom: 16px; letter-spacing: 1px; }
+
+    .gps-btn {
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(135deg, #2c5f8a, #1a3a5c);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: all 0.2s;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .gps-btn:hover:not(:disabled) { opacity: 0.88; transform: translateY(-1px); }
+    .gps-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .divider {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 16px; color: #aaa; font-size: 13px;
+    }
+    .divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid #ddd; }
+
+    .pref-city {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    select, .pref-city input {
+      padding: 12px 14px;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+      transition: border 0.2s;
+      background: white;
+    }
+    select:focus, .pref-city input:focus { border-color: #2c5f8a; }
+    select { flex: 1.2; }
+    .pref-city input { flex: 1; }
+
+    .search-btn {
+      width: 100%;
+      padding: 12px;
+      background: #e8f0f8;
+      color: #2c5f8a;
+      border: 1px solid #b8d0e8;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .search-btn:hover { background: #2c5f8a; color: white; }
+
+    .hint { font-size: 12px; color: #aaa; margin-top: 8px; }
+
+    /* ステータス・エラー */
+    .status { text-align: center; padding: 20px; color: #888; font-size: 14px; display: none; }
+    .status.show { display: block; }
+    .error-msg {
+      background: #fff0f0; border: 1px solid #ffcccc;
+      border-radius: 10px; padding: 16px; color: #c0392b;
+      font-size: 14px; margin-bottom: 16px; display: none;
+    }
+    .error-msg.show { display: block; }
+
+    /* 件数 */
+    .result-header { font-size: 14px; color: #666; margin-bottom: 14px; display: none; }
+    .result-header.show { display: block; }
+    .result-header span { font-weight: bold; color: #2c5f8a; }
+
+    /* 図書館カード */
+    .library-card {
+      background: white;
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+      transition: transform 0.15s, box-shadow 0.15s;
+      border-left: 4px solid #2c5f8a;
+    }
+    .library-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.12); }
+
+    .card-top {
+      display: flex; align-items: flex-start;
+      justify-content: space-between; margin-bottom: 12px; gap: 12px;
+    }
+    .library-name { font-size: 18px; font-weight: bold; color: #1a3a5c; line-height: 1.3; }
+    .library-system { font-size: 12px; color: #aaa; margin-top: 2px; }
+
+    .map-btn {
+      flex-shrink: 0; padding: 8px 14px;
+      background: #e8f4fd; color: #2c5f8a;
+      border: 1px solid #b8d9f0; border-radius: 8px;
+      font-size: 12px; font-weight: bold;
+      cursor: pointer; text-decoration: none; transition: all 0.2s;
+    }
+    .map-btn:hover { background: #2c5f8a; color: white; }
+
+    .card-info { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px; }
+    .info-label { color: #aaa; font-size: 12px; white-space: nowrap; }
+    .info-value { color: #444; }
+
+    .distance-badge {
+      display: inline-block; background: #e8f4fd;
+      color: #2c5f8a; padding: 3px 10px;
+      border-radius: 20px; font-size: 12px; font-weight: bold; margin-top: 10px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block; width: 18px; height: 18px;
+      border: 3px solid rgba(255,255,255,0.4);
+      border-top-color: white; border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📚 近くの図書館を探す</h1>
+  <p>カーリル図書館API使用</p>
+</header>
+
+<div class="container">
+  <div class="search-card">
+    <h2>🔍 検索方法を選んでください</h2>
+
+    <button class="gps-btn" id="gps-btn" onclick="searchByGPS()">
+      <span>📍</span> 現在地から探す
+    </button>
+
+    <div class="divider">または都道府県・市区町村で検索</div>
+
+    <div class="pref-city">
+      <select id="pref-select">
+        <option value="">都道府県を選択</option>
+        <option>北海道</option><option>青森県</option><option>岩手県</option><option>宮城県</option>
+        <option>秋田県</option><option>山形県</option><option>福島県</option><option>茨城県</option>
+        <option>栃木県</option><option>群馬県</option><option>埼玉県</option><option>千葉県</option>
+        <option>東京都</option><option>神奈川県</option><option>新潟県</option><option>富山県</option>
+        <option>石川県</option><option>福井県</option><option>山梨県</option><option>長野県</option>
+        <option>岐阜県</option><option>静岡県</option><option>愛知県</option><option>三重県</option>
+        <option>滋賀県</option><option>京都府</option><option>大阪府</option><option>兵庫県</option>
+        <option>奈良県</option><option>和歌山県</option><option>鳥取県</option><option>島根県</option>
+        <option>岡山県</option><option>広島県</option><option>山口県</option><option>徳島県</option>
+        <option>香川県</option><option>愛媛県</option><option>高知県</option><option>福岡県</option>
+        <option>佐賀県</option><option>長崎県</option><option>熊本県</option><option>大分県</option>
+        <option>宮崎県</option><option>鹿児島県</option><option>沖縄県</option>
+      </select>
+      <input type="text" id="city-input" placeholder="市区町村（任意）">
+    </div>
+
+    <button class="search-btn" onclick="searchByPref()">この地域で検索</button>
+    <p class="hint">※市区町村のみでは検索できません。都道府県の選択が必須です。</p>
+  </div>
+
+  <div class="error-msg" id="error-msg"></div>
+  <div class="status" id="status">🔄 検索中...</div>
+  <div class="result-header" id="result-header"></div>
+  <div id="results"></div>
+</div>
+
+<script>
+  const APPKEY = 'eb1fdffb5ab4e4346aad8bd0291c2036';
+  let userLat = null, userLng = null;
+
+  function jsonp(url) {
+    return new Promise((resolve, reject) => {
+      const cbName = 'calil_cb_' + Date.now();
+      const script = document.createElement('script');
+      window[cbName] = (data) => {
+        delete window[cbName];
+        document.head.removeChild(script);
+        resolve(data);
+      };
+      script.onerror = () => reject(new Error('読み込み失敗'));
+      script.src = url + '&callback=' + cbName;
+      document.head.appendChild(script);
+      setTimeout(() => {
+        if (window[cbName]) {
+          delete window[cbName];
+          reject(new Error('タイムアウト'));
+        }
+      }, 10000);
+    });
+  }
+
+  // --- 現在地で検索 ---
+  function searchByGPS() {
+    if (!navigator.geolocation) { showError('このブラウザは位置情報に対応していません。'); return; }
+    setLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        userLat = pos.coords.latitude;
+        userLng = pos.coords.longitude;
+        // geocodeはlongitude,latitudeの順
+        fetchLibraries({ geocode: `${userLng},${userLat}`, limit: 20 });
+      },
+      () => {
+        setLoading(false);
+        showError('位置情報の取得に失敗しました。都道府県から検索してください。');
+      }
+    );
+  }
+
+  // --- 都道府県・市区町村で検索 ---
+  function searchByPref() {
+    const pref = document.getElementById('pref-select').value;
+    const city = document.getElementById('city-input').value.trim();
+    if (!pref) { showError('都道府県を選択してください。'); return; }
+    userLat = null; userLng = null;
+    setLoading(true);
+    const params = { pref, limit: 30 };
+    if (city) params.city = city;
+    fetchLibraries(params);
+  }
+
+  async function fetchLibraries(params) {
+    hideError();
+    let url = `https://api.calil.jp/library?appkey=${APPKEY}&format=json`;
+    for (const [k, v] of Object.entries(params)) url += `&${k}=${encodeURIComponent(v)}`;
+    try {
+      const data = await jsonp(url);
+      setLoading(false);
+      renderResults(Array.isArray(data) ? data : []);
+    } catch(e) {
+      setLoading(false);
+      showError('データの取得に失敗しました。しばらくしてから再試行してください。');
+    }
+  }
+
+  function calcDistance(lat1, lng1, lat2, lng2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat/2)**2 +
+              Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLng/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+
+  function renderResults(libraries) {
+    const container = document.getElementById('results');
+    const header    = document.getElementById('result-header');
+
+    if (libraries.length === 0) {
+      container.innerHTML = '<div class="status show">図書館が見つかりませんでした。<br>市区町村名を変えて再検索してみてください。</div>';
+      header.classList.remove('show');
+      return;
+    }
+
+    header.innerHTML = `<span>${libraries.length}</span> 件の図書館が見つかりました`;
+    header.classList.add('show');
+
+    container.innerHTML = libraries.map(lib => {
+      const geocode = lib.geocode || '';
+      const parts   = geocode.split(',');
+      const libLng  = parseFloat(parts[0]);
+      const libLat  = parseFloat(parts[1]);
+      const distHTML = (userLat && !isNaN(libLat))
+        ? `<span class="distance-badge">📍 約 ${calcDistance(userLat, userLng, libLat, libLng).toFixed(1)} km</span>`
+        : '';
+
+      const mapQuery = encodeURIComponent((lib.formal || '') + ' ' + (lib.address || ''));
+      const mapUrl   = `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
+
+      const rows = [
+        lib.address ? ['🏠', '住所', lib.address] : null,
+        lib.tel     ? ['📞', '電話', `<a href="tel:${lib.tel}" style="color:#2c5f8a;text-decoration:none">${lib.tel}</a>`] : null,
+        lib.hours   ? ['🕐', '開館時間', lib.hours] : null,
+        lib.closed  ? ['📅', '休館日', lib.closed] : null,
+      ].filter(Boolean);
+
+      return `
+        <div class="library-card">
+          <div class="card-top">
+            <div>
+              <div class="library-name">${lib.formal || lib.short || '名称不明'}</div>
+              <div class="library-system">${lib.systemname || ''}</div>
+            </div>
+            <a class="map-btn" href="${mapUrl}" target="_blank">🗺 地図</a>
+          </div>
+          <div class="card-info">
+            ${rows.map(([icon, label, val]) => `
+              <div class="info-label">${icon} ${label}</div>
+              <div class="info-value">${val}</div>
+            `).join('')}
+          </div>
+          ${distHTML}
+        </div>`;
+    }).join('');
+  }
+
+  function setLoading(on) {
+    const btn = document.getElementById('gps-btn');
+    btn.disabled = on;
+    btn.innerHTML = on ? '<div class="spinner"></div> 検索中...' : '<span>📍</span> 現在地から探す';
+    document.getElementById('status').classList.toggle('show', on);
+    if (on) {
+      document.getElementById('results').innerHTML = '';
+      document.getElementById('result-header').classList.remove('show');
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-msg');
+    el.textContent = '⚠️ ' + msg;
+    el.classList.add('show');
+  }
+  function hideError() { document.getElementById('error-msg').classList.remove('show'); }
+</script>
+</body>
+</html>

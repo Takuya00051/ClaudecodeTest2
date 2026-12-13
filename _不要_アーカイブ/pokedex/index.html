@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ポケモン図鑑</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: white;
+      min-height: 100vh;
+    }
+
+    /* ヘッダー */
+    header {
+      background: linear-gradient(135deg, #e74c3c, #c0392b);
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .pokeball {
+      width: 40px; height: 40px;
+      background: conic-gradient(white 0deg 180deg, red 180deg 360deg);
+      border-radius: 50%;
+      border: 3px solid #333;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .pokeball::after {
+      content: '';
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 12px; height: 12px;
+      background: white;
+      border-radius: 50%;
+      border: 3px solid #333;
+    }
+    header h1 { font-size: 24px; letter-spacing: 2px; }
+
+    .search-wrap {
+      margin-left: auto;
+      display: flex;
+      gap: 8px;
+    }
+    #search {
+      padding: 8px 16px;
+      border-radius: 20px;
+      border: none;
+      font-size: 14px;
+      width: 220px;
+      background: rgba(255,255,255,0.2);
+      color: white;
+      outline: none;
+    }
+    #search::placeholder { color: rgba(255,255,255,0.6); }
+    #search-btn {
+      padding: 8px 18px;
+      border-radius: 20px;
+      border: none;
+      background: white;
+      color: #e74c3c;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    /* メインレイアウト */
+    .main {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 0;
+      min-height: calc(100vh - 80px);
+    }
+
+    /* 左：一覧 */
+    .list-panel {
+      background: #16213e;
+      border-right: 1px solid rgba(255,255,255,0.08);
+      overflow-y: auto;
+      height: calc(100vh - 80px);
+    }
+    .list-header {
+      padding: 14px 16px;
+      font-size: 12px;
+      color: #aaa;
+      letter-spacing: 1px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      position: sticky;
+      top: 0;
+      background: #16213e;
+    }
+    .poke-list-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: background 0.15s;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .poke-list-item:hover { background: rgba(255,255,255,0.06); }
+    .poke-list-item.active { background: rgba(231,76,60,0.2); border-left: 3px solid #e74c3c; }
+    .poke-list-item img { width: 48px; height: 48px; image-rendering: pixelated; }
+    .poke-list-item .poke-num { font-size: 11px; color: #888; width: 36px; }
+    .poke-list-item .poke-name { font-size: 14px; font-weight: 500; }
+    .poke-list-item .poke-types { display: flex; gap: 4px; margin-top: 2px; }
+
+    /* 右：詳細 */
+    .detail-panel {
+      overflow-y: auto;
+      height: calc(100vh - 80px);
+      padding: 32px;
+    }
+
+    .detail-card {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    .detail-top {
+      display: flex;
+      gap: 32px;
+      align-items: flex-start;
+      margin-bottom: 32px;
+    }
+
+    .detail-image-wrap {
+      background: linear-gradient(135deg, #2c3e6e, #1a2a4e);
+      border-radius: 20px;
+      padding: 20px;
+      width: 220px;
+      flex-shrink: 0;
+      text-align: center;
+    }
+    .detail-image-wrap img {
+      width: 180px;
+      height: 180px;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 16px rgba(0,0,0,0.4));
+    }
+
+    .detail-info { flex: 1; }
+    .detail-num { font-size: 13px; color: #888; letter-spacing: 2px; margin-bottom: 4px; }
+    .detail-name-ja { font-size: 32px; font-weight: bold; margin-bottom: 4px; }
+    .detail-name-en { font-size: 14px; color: #aaa; margin-bottom: 14px; }
+
+    .type-badges { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+
+    .detail-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .meta-item {
+      background: rgba(255,255,255,0.06);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .meta-label { font-size: 11px; color: #888; letter-spacing: 1px; margin-bottom: 4px; }
+    .meta-value { font-size: 16px; font-weight: bold; }
+
+    .flavor-text {
+      background: rgba(255,255,255,0.05);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 13px;
+      color: #ccc;
+      line-height: 1.7;
+      margin-bottom: 24px;
+    }
+
+    /* ステータス */
+    .section-title {
+      font-size: 14px;
+      letter-spacing: 2px;
+      color: #aaa;
+      margin-bottom: 14px;
+    }
+    .stat-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .stat-name { font-size: 12px; color: #aaa; width: 80px; text-align: right; }
+    .stat-val { font-size: 13px; font-weight: bold; width: 32px; }
+    .stat-bar-wrap { flex: 1; background: rgba(255,255,255,0.1); border-radius: 4px; height: 8px; overflow: hidden; }
+    .stat-bar { height: 100%; border-radius: 4px; transition: width 0.8s ease; }
+
+    /* ナビ */
+    .nav-btns {
+      display: flex;
+      gap: 12px;
+      margin-top: 28px;
+    }
+    .nav-btn {
+      flex: 1;
+      padding: 12px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      color: white;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    .nav-btn:hover { background: rgba(231,76,60,0.3); border-color: #e74c3c; }
+    .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* タイプカラー */
+    .type-badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 300px;
+      font-size: 18px;
+      color: #aaa;
+    }
+
+    @media (max-width: 700px) {
+      .main { grid-template-columns: 1fr; }
+      .list-panel { height: 240px; }
+      .detail-panel { height: auto; }
+      .detail-top { flex-direction: column; }
+      .search-wrap { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="pokeball"></div>
+  <h1>ポケモン図鑑</h1>
+  <div class="search-wrap">
+    <input id="search" type="text" placeholder="名前または番号で検索...">
+    <button id="search-btn" onclick="searchPoke()">検索</button>
+  </div>
+</header>
+
+<div class="main">
+  <div class="list-panel">
+    <div class="list-header">NO.001 〜 NO.151（カントー地方）</div>
+    <div id="poke-list"></div>
+  </div>
+  <div class="detail-panel">
+    <div class="detail-card">
+      <div id="detail-content" class="loading">ポケモンを選んでください</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const TYPE_COLORS = {
+    normal: '#A8A878', fire: '#F08030', water: '#6890F0', electric: '#F8D030',
+    grass: '#78C850', ice: '#98D8D8', fighting: '#C03028', poison: '#A040A0',
+    ground: '#E0C068', flying: '#A890F0', psychic: '#F85888', bug: '#A8B820',
+    rock: '#B8A038', ghost: '#705898', dragon: '#7038F8', dark: '#705848',
+    steel: '#B8B8D0', fairy: '#EE99AC',
+  };
+
+  const TYPE_JA = {
+    normal:'ノーマル', fire:'ほのお', water:'みず', electric:'でんき',
+    grass:'くさ', ice:'こおり', fighting:'かくとう', poison:'どく',
+    ground:'じめん', flying:'ひこう', psychic:'エスパー', bug:'むし',
+    rock:'いわ', ghost:'ゴースト', dragon:'ドラゴン', dark:'あく',
+    steel:'はがね', fairy:'フェアリー',
+  };
+
+  const STAT_JA = {
+    hp:'HP', attack:'こうげき', defense:'ぼうぎょ',
+    'special-attack':'とくこう', 'special-defense':'とくぼう', speed:'すばやさ',
+  };
+
+  const STAT_COLORS = {
+    hp:'#FF5959', attack:'#F5AC78', defense:'#FAE078',
+    'special-attack':'#9DB7F5', 'special-defense':'#A7DB8D', speed:'#FA92B2',
+  };
+
+  let currentId = 1;
+  let cache = {};
+
+  // --- 一覧を生成 ---
+  async function buildList() {
+    const list = document.getElementById('poke-list');
+    for (let i = 1; i <= 151; i++) {
+      const item = document.createElement('div');
+      item.className = 'poke-list-item';
+      item.id = 'list-' + i;
+      item.innerHTML = `
+        <span class="poke-num">#${String(i).padStart(3,'0')}</span>
+        <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${i}.png" loading="lazy">
+        <div>
+          <div class="poke-name" id="listname-${i}">読込中...</div>
+          <div class="poke-types" id="listtypes-${i}"></div>
+        </div>`;
+      item.onclick = () => loadDetail(i);
+      list.appendChild(item);
+
+      // 非同期で名前取得
+      fetchPoke(i).then(d => {
+        const nameEl = document.getElementById('listname-' + i);
+        const typesEl = document.getElementById('listtypes-' + i);
+        if (nameEl) nameEl.textContent = d.nameJa || d.name;
+        if (typesEl) {
+          typesEl.innerHTML = d.types.map(t =>
+            `<span class="type-badge" style="background:${TYPE_COLORS[t]||'#888'};font-size:10px;padding:2px 6px">${TYPE_JA[t]||t}</span>`
+          ).join('');
+        }
+      });
+    }
+  }
+
+  // --- データ取得（キャッシュ付き）---
+  async function fetchPoke(id) {
+    if (cache[id]) return cache[id];
+    const [poke, species] = await Promise.all([
+      fetch(`https://pokeapi.co/api/v2/pokemon/${id}`).then(r => r.json()),
+      fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`).then(r => r.json()),
+    ]);
+
+    const nameJa = species.names.find(n => n.language.name === 'ja-Hrkt')?.name
+                || species.names.find(n => n.language.name === 'ja')?.name;
+    const flavor = species.flavor_text_entries
+      .filter(f => f.language.name === 'ja')
+      .slice(-1)[0]?.flavor_text?.replace(/\f|\n/g, ' ') || '';
+
+    const data = {
+      id, name: poke.name, nameJa,
+      types: poke.types.map(t => t.type.name),
+      height: (poke.height / 10).toFixed(1),
+      weight: (poke.weight / 10).toFixed(1),
+      abilities: poke.abilities.map(a => a.ability.name),
+      stats: poke.stats.map(s => ({ name: s.stat.name, value: s.base_stat })),
+      sprite: poke.sprites.other['official-artwork'].front_default
+              || poke.sprites.front_default,
+      flavor,
+    };
+    cache[id] = data;
+    return data;
+  }
+
+  // --- 詳細表示 ---
+  async function loadDetail(id) {
+    currentId = id;
+
+    // アクティブ状態
+    document.querySelectorAll('.poke-list-item').forEach(el => el.classList.remove('active'));
+    const activeEl = document.getElementById('list-' + id);
+    if (activeEl) { activeEl.classList.add('active'); activeEl.scrollIntoView({ block: 'nearest' }); }
+
+    document.getElementById('detail-content').innerHTML = '<div class="loading">読込中...</div>';
+
+    try {
+      const d = await fetchPoke(id);
+      const typesBadges = d.types.map(t =>
+        `<span class="type-badge" style="background:${TYPE_COLORS[t]||'#888'}">${TYPE_JA[t]||t}</span>`
+      ).join('');
+
+      const statsHTML = d.stats.map(s => `
+        <div class="stat-row">
+          <span class="stat-name">${STAT_JA[s.name]||s.name}</span>
+          <span class="stat-val">${s.value}</span>
+          <div class="stat-bar-wrap">
+            <div class="stat-bar" style="width:${Math.min(s.value/255*100,100)}%;background:${STAT_COLORS[s.name]||'#aaa'}"></div>
+          </div>
+        </div>`).join('');
+
+      document.getElementById('detail-content').innerHTML = `
+        <div class="detail-top">
+          <div class="detail-image-wrap">
+            <img src="${d.sprite}" alt="${d.nameJa}">
+          </div>
+          <div class="detail-info">
+            <div class="detail-num">No.${String(id).padStart(3,'0')}</div>
+            <div class="detail-name-ja">${d.nameJa || d.name}</div>
+            <div class="detail-name-en">${d.name.charAt(0).toUpperCase() + d.name.slice(1)}</div>
+            <div class="type-badges">${typesBadges}</div>
+            <div class="detail-meta">
+              <div class="meta-item">
+                <div class="meta-label">たかさ</div>
+                <div class="meta-value">${d.height} m</div>
+              </div>
+              <div class="meta-item">
+                <div class="meta-label">おもさ</div>
+                <div class="meta-value">${d.weight} kg</div>
+              </div>
+              <div class="meta-item" style="grid-column:span 2">
+                <div class="meta-label">とくせい</div>
+                <div class="meta-value" style="font-size:13px">${d.abilities.join(' / ')}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${d.flavor ? `<div class="flavor-text">${d.flavor}</div>` : ''}
+
+        <div class="section-title">基本ステータス</div>
+        ${statsHTML}
+
+        <div class="nav-btns">
+          <button class="nav-btn" onclick="loadDetail(${id-1})" ${id<=1?'disabled':''}>
+            ◀ #${String(id-1).padStart(3,'0')}
+          </button>
+          <button class="nav-btn" onclick="loadDetail(${id+1})" ${id>=151?'disabled':''}>
+            #${String(id+1).padStart(3,'0')} ▶
+          </button>
+        </div>`;
+    } catch(e) {
+      document.getElementById('detail-content').innerHTML = '<div class="loading">読み込みに失敗しました</div>';
+    }
+  }
+
+  // --- 検索 ---
+  async function searchPoke() {
+    const q = document.getElementById('search').value.trim().toLowerCase();
+    if (!q) return;
+    const num = parseInt(q);
+    if (!isNaN(num) && num >= 1 && num <= 151) { loadDetail(num); return; }
+    // 名前で検索（キャッシュ内）
+    for (let i = 1; i <= 151; i++) {
+      await fetchPoke(i);
+      const d = cache[i];
+      if (d && (d.name.includes(q) || (d.nameJa && d.nameJa.includes(q)))) {
+        loadDetail(i); return;
+      }
+    }
+  }
+
+  document.getElementById('search').addEventListener('keydown', e => {
+    if (e.key === 'Enter') searchPoke();
+  });
+
+  // --- 起動 ---
+  buildList();
+  loadDetail(1);
+</script>
+</body>
+</html>
